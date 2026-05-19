@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NYC Guide — Entre Cousines 🗽</title>
+
+<!-- ── PWA ── -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#f5c842">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- iOS Safari spécifique -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NYC 🗽">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-startup-image" href="./icon-512.png">
+
+<!-- SEO / partage -->
+<meta name="description" content="Guide interactif New York — planning jour par jour, carte interactive, adresses et conseils pratiques">
+<meta property="og:title" content="NYC Guide — Entre Cousines 🗽">
+<meta property="og:description" content="Ton guide perso pour New York : 7 jours, 33 spots, carte interactive, tout hors ligne.">
+<meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --black: #0a0a0a;
+    --cream: #f5f0e8;
+    --yellow: #f5c842;
+    --red: #e8342a;
+    --blue: #1a3a6e;
+    --orange: #f07d2e;
+    --green: #2d7a4a;
+    --white: #ffffff;
+    --grey: #888;
+    --light: #faf7f2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--cream);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--black);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── PRINT ── */
+  @media print {
+    .no-print { display: none !important; }
+    .day-card { page-break-inside: avoid; }
+    body { font-size: 12px; }
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--black);
+    color: var(--cream);
+    padding: 48px 40px 36px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '🗽';
+    position: absolute;
+    right: 40px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 120px;
+    opacity: 0.12;
+  }
+  .header-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--yellow);
+    margin-bottom: 12px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  header h1 span { color: var(--yellow); }
+  .header-sub {
+    font-size: 14px;
+    color: var(--grey);
+    letter-spacing: 1px;
+  }
+  .header-meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+  .meta-pill {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--cream);
+  }
+  .meta-pill span { color: var(--yellow); margin-right: 6px; }
+
+  /* ── NAV ── */
+  nav {
+    background: var(--yellow);
+    padding: 0 40px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav a {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--black);
+    text-decoration: none;
+    padding: 14px 16px;
+    white-space: nowrap;
+    font-weight: 500;
+    border-bottom: 3px solid transparent;
+    transition: border-color 0.2s;
+  }
+  nav a:hover { border-bottom-color: var(--black); }
+
+  /* ── MAIN LAYOUT ── */
+  main { max-width: 1200px; margin: 0 auto; padding: 40px; }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+    border-bottom: 3px solid var(--black);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title .icon { font-size: 24px; }
+
+  /* ── DAY CARDS ── */
+  .days-grid { display: flex; flex-direction: column; gap: 32px; margin-bottom: 60px; }
+
+  .day-card {
+    background: var(--white);
+    border-radius: 2px;
+    overflow: hidden;
+    box-shadow: 4px 4px 0 var(--black);
+    border: 1px solid var(--black);
+  }
+
+  .day-header {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 2px solid var(--black);
+  }
+  .day-number {
+    background: var(--black);
+    color: var(--yellow);
+    font-family: 'Playfair Display', serif;
+    font-size: 40px;
+    font-weight: 900;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    padding: 20px 12px;
+    line-height: 1;
+    min-width: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .day-info { padding: 20px 24px; flex: 1; }
+  .day-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .day-subtitle { font-size: 13px; color: var(--grey); font-style: italic; }
+  .day-tags { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .tag {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+  }
+  .tag-free { color: var(--green); border-color: var(--green); background: #eaf7ee; }
+  .tag-paid { color: var(--red); border-color: var(--red); background: #fdecea; }
+  .tag-food { color: var(--orange); border-color: var(--orange); background: #fef3ea; }
+  .tag-summer { color: var(--blue); border-color: var(--blue); background: #e8eef8; }
+
+  /* ── TIMELINE ── */
+  .day-body { padding: 24px; }
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--yellow), var(--black));
+  }
+
+  .moment {
+    position: relative;
+    margin-bottom: 20px;
+    padding-left: 20px;
+  }
+  .moment::before {
+    content: '';
+    position: absolute;
+    left: -18px;
+    top: 8px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--black);
+    background: var(--cream);
+  }
+  .moment:last-child { margin-bottom: 0; }
+
+  .moment-period {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--grey);
+    margin-bottom: 6px;
+  }
+
+  .spot {
+    background: var(--light);
+    border: 1px solid #e0dbd0;
+    border-radius: 2px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+  .spot.highlight {
+    border-color: var(--yellow);
+    border-left: 4px solid var(--yellow);
+    background: #fffde8;
+  }
+  .spot.food-spot {
+    border-left: 4px solid var(--orange);
+    background: #fff8f3;
+  }
+  .spot.free-spot {
+    border-left: 4px solid var(--green);
+  }
+
+  .spot-name {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .spot-name .emoji { font-size: 16px; }
+  .badge {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 400;
+  }
+  .badge-free { background: var(--green); color: white; }
+  .badge-hot { background: var(--red); color: white; }
+  .badge-summer { background: var(--blue); color: white; }
+
+  .spot-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 4px 16px;
+    margin-top: 8px;
+  }
+  .detail-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 12px;
+    color: #444;
+    line-height: 1.4;
+  }
+  .detail-row .icon { font-size: 12px; flex-shrink: 0; margin-top: 1px; }
+  .detail-row strong { color: var(--black); }
+
+  .spot-tip {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #555;
+    background: rgba(245,200,66,0.15);
+    border-radius: 2px;
+    padding: 6px 10px;
+    border-left: 3px solid var(--yellow);
+  }
+  .spot-tip::before { content: '💡 '; }
+
+  /* ── TABLES ── */
+  .tables-section { margin-bottom: 60px; }
+  .table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 28px; }
+
+  .table-block {
+    background: var(--white);
+    border: 1px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+  }
+  .table-block-title {
+    background: var(--black);
+    color: var(--yellow);
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: var(--cream); }
+  th {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 2px solid var(--black);
+    color: var(--black);
+  }
+  td {
+    padding: 10px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid #e8e3d8;
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--light); }
+  .price-free { color: var(--green); font-weight: 600; }
+  .price-cheap { color: var(--orange); font-weight: 600; }
+  .price-paid { color: var(--red); font-weight: 600; }
+  .name-bold { font-weight: 600; }
+
+  /* ── TIPS BOX ── */
+  .tips-section { margin-bottom: 60px; }
+  .tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .tip-card {
+    background: var(--white);
+    border: 1px solid var(--black);
+    padding: 20px;
+    box-shadow: 3px 3px 0 var(--black);
+  }
+  .tip-card-icon { font-size: 28px; margin-bottom: 10px; }
+  .tip-card-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .tip-card-body { font-size: 12px; color: #555; line-height: 1.6; }
+
+  /* ── TRANSPORT ── */
+  .transport-section { margin-bottom: 60px; }
+  .transport-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .transport-card {
+    border: 2px solid var(--black);
+    padding: 18px;
+    background: var(--white);
+  }
+  .transport-card-title { font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .transport-card-body { font-size: 12px; color: #444; line-height: 1.7; }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--black);
+    color: var(--grey);
+    text-align: center;
+    padding: 28px 40px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+  footer strong { color: var(--yellow); }
+
+  /* ── PRINT BTN ── */
+  .print-btn {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    background: var(--black);
+    color: var(--yellow);
+    border: none;
+    padding: 14px 22px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--yellow);
+    z-index: 200;
+    transition: transform 0.15s;
+  }
+  .print-btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--yellow); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    main { padding: 20px; }
+    header { padding: 32px 20px 28px; }
+    nav { padding: 0 20px; }
+    .section-title { font-size: 22px; }
+    .day-number { font-size: 28px; min-width: 52px; }
+  }
+
+  /* ── MAP SECTION ── */
+  #map-section { margin-bottom: 60px; }
+
+  .map-wrapper {
+    background: var(--white);
+    border: 1px solid var(--black);
+    box-shadow: 5px 5px 0 var(--black);
+    overflow: hidden;
+  }
+
+  .map-controls {
+    padding: 16px 20px;
+    border-bottom: 2px solid var(--black);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: var(--light);
+  }
+
+  .map-controls-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--grey);
+    margin-right: 4px;
+  }
+
+  .filter-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 5px 13px;
+    border-radius: 20px;
+    border: 1.5px solid var(--black);
+    background: var(--white);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .filter-btn:hover { background: var(--yellow); }
+  .filter-btn.active { background: var(--black); color: var(--yellow); }
+  .filter-btn.active-cat-food { background: #f07d2e; color: white; border-color: #f07d2e; }
+  .filter-btn.active-cat-activite { background: #1a3a6e; color: white; border-color: #1a3a6e; }
+  .filter-btn.active-cat-shopping { background: #9b4dca; color: white; border-color: #9b4dca; }
+  .filter-btn.active-cat-gratuit { background: #2d7a4a; color: white; border-color: #2d7a4a; }
+
+  .filter-sep { width: 1px; height: 24px; background: #ddd; margin: 0 4px; }
+
+  #nyc-map {
+    width: 100%;
+    height: 520px;
+  }
+
+  .map-locate-btn {
+    position: absolute;
+    bottom: 90px;
+    right: 10px;
+    z-index: 1000;
+    background: var(--black);
+    color: var(--yellow);
+    border: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 4px;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.3);
+    transition: transform 0.15s;
+  }
+  .map-locate-btn:hover { transform: scale(1.1); }
+
+  /* Custom popup */
+  .leaflet-popup-content-wrapper {
+    border-radius: 2px !important;
+    border: 1.5px solid var(--black) !important;
+    box-shadow: 3px 3px 0 var(--black) !important;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  .leaflet-popup-content { margin: 0 !important; width: auto !important; min-width: 220px; max-width: 280px; }
+  .leaflet-popup-tip-container { display: none; }
+
+  .popup-header {
+    padding: 10px 14px 8px;
+    border-bottom: 1.5px solid #eee;
+  }
+  .popup-cat {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 3px;
+  }
+  .popup-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .popup-body { padding: 8px 14px 12px; font-size: 12px; }
+  .popup-row { display: flex; gap: 6px; margin-bottom: 4px; align-items: flex-start; color: #444; }
+  .popup-row .pi { flex-shrink: 0; }
+  .popup-price { font-weight: 700; }
+  .popup-price.free { color: #2d7a4a; }
+  .popup-price.cheap { color: #f07d2e; }
+  .popup-price.paid { color: #e8342a; }
+  .popup-tip { margin-top: 7px; font-size: 11px; color: #555; background: #fffde8; padding: 5px 8px; border-left: 3px solid #f5c842; }
+  .popup-day { display: inline-block; margin-top: 6px; font-family: 'DM Mono', monospace; font-size: 10px; background: var(--black); color: var(--yellow); padding: 2px 8px; border-radius: 10px; }
+
+  /* Nearby panel */
+  .nearby-panel {
+    display: none;
+    padding: 14px 20px;
+    border-top: 2px solid var(--black);
+    background: #fffde8;
+  }
+  .nearby-panel.visible { display: block; }
+  .nearby-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--grey);
+    margin-bottom: 10px;
+  }
+  .nearby-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nearby-chip {
+    background: var(--white);
+    border: 1.5px solid var(--black);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .nearby-chip:hover { background: var(--yellow); }
+  .nearby-dist { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--grey); }
+
+  /* Legend */
+  .map-legend {
+    padding: 12px 20px;
+    border-top: 1px solid #e0dbd0;
+    background: var(--white);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #444; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.3); flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-tag">✈ Guide de voyage — Été</div>
+  <h1>NEW <span>YORK</span></h1>
+  <div class="header-sub">Entre Cousines — Une semaine inoubliable</div>
+  <div class="header-meta">
+    <div class="meta-pill"><span>📅</span>7 jours</div>
+    <div class="meta-pill"><span>🌞</span>Programme été (Juillet–Août)</div>
+    <div class="meta-pill"><span>💸</span>Mix gratuit & budget maîtrisé</div>
+    <div class="meta-pill"><span>📍</span>Manhattan + Brooklyn + Queens</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav class="no-print">
+  <a href="#planning">Planning J/J</a>
+  <a href="#map-section">🗺 Carte Interactive</a>
+  <a href="#restaurants">🍔 Food</a>
+  <a href="#shopping">🛍 Shopping</a>
+  <a href="#activites">🎭 Activités</a>
+  <a href="#transport">🚇 Transport</a>
+  <a href="#tips">💡 Conseils</a>
+</nav>
+
+<main>
+
+<!-- PLANNING -->
+<section id="planning">
+  <div class="section-title"><span class="icon">📅</span>Planning Jour par Jour</div>
+
+  <div class="days-grid">
+
+    <!-- JOUR 1 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J1</div>
+        <div class="day-info">
+          <div class="day-title">Brooklyn — Promenade, Vue & Glam</div>
+          <div class="day-subtitle">Acclimatation, vue sur Manhattan, soirée ciné en plein air</div>
+          <div class="day-tags">
+            <span class="tag tag-free">★ Majorité gratuite</span>
+            <span class="tag tag-summer">☀ Option été jeudi</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+
+          <div class="moment">
+            <div class="moment-period">🌅 Matin</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌉</span>Brooklyn Heights Promenade <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Columbia Heights, Brooklyn (entre Remsen St & Orange St)</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>Ligne 2/3 → Clark St (5 min à pied)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>24h/24</span></div>
+              </div>
+              <div class="spot-tip">Y aller tôt le matin pour les meilleures lumières. Vue directe sur Lower Manhattan et East River. 600 m de promenade.</div>
+            </div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">☕</span>Petit-déjeuner — Montague Street</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Montague St, Brooklyn (2 min de la promenade)</span></div>
+              </div>
+              <div class="spot-tip">Rue pleine de cafés et boulangeries accessibles.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌞 Après-midi</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌿</span>Brooklyn Bridge Park <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>334 Furman St, Brooklyn, NY 11201</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>Ligne 2/3 → High St</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Aube → coucher du soleil</span></div>
+              </div>
+              <div class="spot-tip">Depuis le Pier 1 : vue spectaculaire sur Lower Manhattan. 1,3 mile le long de l'East River.</div>
+            </div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">📸</span>DUMBO — Photo spot iconique <span class="badge badge-hot">MUST DO</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Washington St angle Water St, Brooklyn</span></div>
+              </div>
+              <div class="spot-tip">LE shot mythique : pont de Manhattan encadré dans la rue. Incontournable pour la photo de groupe !</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌆 Soir (été — jeudis juillet-août)</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🎬</span>Movies With A View — Brooklyn Bridge Park <span class="badge badge-free">GRATUIT</span> <span class="badge badge-summer">ÉTÉ</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Pier 1, Brooklyn Bridge Park, 334 Furman St</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Jeuds juillet-août · Pelouse ouvre 17h · Film ~20h30</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">100% GRATUIT</span></div>
+              </div>
+              <div class="spot-tip">Ciné en plein air avec skyline de Manhattan en fond ! First come first served. Arriver vers 17h30-18h. Prendre couverture + pique-nique.</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 2 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J2</div>
+        <div class="day-info">
+          <div class="day-title">Lower Manhattan — Chinatown & Shopping Indie</div>
+          <div class="day-subtitle">Dépaysement culinaire, boutiques originales, photomaton vintage</div>
+          <div class="day-tags">
+            <span class="tag tag-food">🥟 Dumplings ultra-pas-chers</span>
+            <span class="tag tag-paid">📸 Photomaton 8$</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin — Chinatown</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🏮</span>Chinatown <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Canal Street, Manhattan, NY 10013</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>J/Z/N/Q/R/W/6 → Canal St</span></div>
+              </div>
+              <div class="spot-tip">Se perdre dans Mott St, Pell St, Bayard St pour souvenirs, cosmétiques asiatiques, snacks pas chers.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🥟 Déjeuner — Dumplings</div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🥟</span>King Dumplings <span class="badge badge-hot">MEILLEUR PRIX</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>74 Hester St, NY 10002</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">4$ pour 10 dumplings</span></div>
+              </div>
+              <div class="spot-tip">Cash uniquement ! Porc/ciboulette frits. File rapide, idéal sur le pouce.</div>
+            </div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🍜</span>Shu Jiao Fu Zhou</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>295 Grand St, NY 10002</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">5-8$ le plat copieux</span></div>
+                <div class="detail-row"><span class="icon">☎️</span><span>(212) 625-2532</span></div>
+              </div>
+            </div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🥟</span>Fried Dumpling</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>106 Mosco St, NY 10013</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">5 pièces pour 1,25$</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌞 Après-midi — Shopping</div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">🍕</span>Little Italy</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Mulberry Street (Canal St → Broome St)</span></div>
+              </div>
+              <div class="spot-tip">Café et cannolis authentiques, juste au nord de Chinatown.</div>
+            </div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">🛍️</span>SoHo Shopping</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Spring St / Prince St / Broadway</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>N/R/W → Prince St</span></div>
+              </div>
+              <div class="spot-tip">Concept stores, grandes enseignes, boutiques vintage. Le quartier mode par excellence.</div>
+            </div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">💌</span>Greenwich Letterpress <span class="badge badge-hot">RÉEL VIRAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>15 Christopher St, NY 10014 (West Village)</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>A/C/E/B/D/F/M → W 4th St, 5 min</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun-Ven 10h-18h</span></div>
+                <div class="detail-row"><span class="icon">☎️</span><span>(212) 989-7464</span></div>
+              </div>
+              <div class="spot-tip">Papeterie letterpress tenue par deux sœurs. Cartes, posters, souvenirs uniques. Incontournable.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌆 Soir</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">📸</span>Old Friend Photobooth <span class="badge badge-hot">RÉEL VIRAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>145 Allen Street, NY 10002 (Lower East Side)</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>Ligne F → Delancey St (5 min)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Tous les jours 10h-22h</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">8$ le photo strip (4 poses argentique)</span></div>
+              </div>
+              <div class="spot-tip">Photos N&B, développement instantané. Aussi 243 Berry St à Brooklyn.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 3 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J3</div>
+        <div class="day-info">
+          <div class="day-title">Midtown — Shopping Iconic & Vue Panoramique</div>
+          <div class="day-subtitle">La New York des films, grande hauteur, Times Square de nuit</div>
+          <div class="day-tags">
+            <span class="tag tag-paid">🏙️ Top of the Rock ~40$/pers</span>
+            <span class="tag tag-free">✨ Midnight Moment gratuit</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🏙️</span>Top of the Rock <span class="badge badge-hot">MUST DO</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>30 Rockefeller Plaza, NY 10112 (50th St)</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>B/D/F/M → 47-50 Sts-Rockefeller Center</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>8h → minuit (dernier ascenseur 23h)</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-paid">~40$/personne</span></div>
+                <div class="detail-row"><span class="icon">☎️</span><span>(212) 698-2000</span></div>
+              </div>
+              <div class="spot-tip">Vue 360° au 70e étage : ESB, Central Park, Hudson River. Réserver en ligne sur rockefellercenter.com !</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌞 Après-midi</div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">🛍️</span>5th Avenue Shopping</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>5th Ave entre 34th St et 59th St</span></div>
+              </div>
+              <div class="spot-tip">Saks Fifth Avenue, Bergdorf Goodman, Apple Store...</div>
+            </div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">👕</span>Abercrombie & Fitch Flagship <span class="badge badge-hot">RÉEL VIRAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>668 5th Ave (52nd-53rd St), NY 10103</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun-Dim 10h-20h</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>E/M → 5 Av/53 St</span></div>
+              </div>
+            </div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌳</span>Bryant Park <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>W 40th St & 6th Ave, NY 10018</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>B/D/F/M → 42nd St-Bryant Park</span></div>
+              </div>
+              <div class="spot-tip">Chaises longues gratuites en été. Pause parfaite entre deux shopping.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🍗 Dîner</div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🍗</span>Raising Cane's Chicken Fingers <span class="badge badge-hot">NOTÉ 8/10</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>1501 Broadway, NY 10036 (Times Square)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>9h → 3h du matin !</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">~15-20$ combo</span></div>
+              </div>
+              <div class="spot-tip">Chaîne américaine culte. Vue sur Times Square depuis certaines tables.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌃 Nuit — 23h57</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">✨</span>Midnight Moment — Times Square <span class="badge badge-free">GRATUIT</span> <span class="badge badge-hot">SECRET</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Broadway 41st-49th St → se poster à la 45th St</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>TOUS LES SOIRS à 23h57 pendant 3 minutes</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">100% GRATUIT — aucune réservation</span></div>
+              </div>
+              <div class="spot-tip">92+ écrans géants synchronisés s'éteignent et diffusent la même œuvre d'art numérique pendant 3 min. Magique et méconnu !</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 4 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J4</div>
+        <div class="day-info">
+          <div class="day-title">Union Square & Chelsea — Marché, Food Hall & Culture</div>
+          <div class="day-subtitle">La journée "locale" : marché aux fleurs, burgers à 5$, High Line</div>
+          <div class="day-tags">
+            <span class="tag tag-food">🌸 Marché producteurs</span>
+            <span class="tag tag-free">🌿 High Line gratuit</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🌸</span>Union Square Greenmarket <span class="badge badge-hot">RÉEL VIRAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Union Square North & West, 17th St & Broadway</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>4/5/6/L/N/Q/R/W → 14 St-Union Sq</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun, Mer, Ven, Sam — 8h→18h</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">Entrée gratuite</span></div>
+              </div>
+              <div class="spot-tip">+140 producteurs locaux. En été : fleurs magnifiques, fruits, miel, fromages. Petit-déj sur le pouce (pancakes, jus frais).</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🍔 Déjeuner</div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🍔</span>Smashy Burger <span class="badge badge-hot">5$ !</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>42 Union Square East, NY 10003</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">Single 4,99$ / Double 6,99$ / Frites 2,99$</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>14 St-Union Sq</span></div>
+              </div>
+              <div class="spot-tip">Rapport qualité-prix imbattable à NYC. Directement à Union Square.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">📚 Après-midi</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">📚</span>Strand Bookstore <span class="badge badge-hot">RÉEL VIRAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>828 Broadway at 12th St, NY 10003</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun-Dim 10h-21h</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">Entrée libre, livres dès 1$ dehors</span></div>
+                <div class="detail-row"><span class="icon">☎️</span><span>(212) 473-1452</span></div>
+              </div>
+              <div class="spot-tip">"18 miles of books" — 4 étages. T-shirts, tote bags, posters NYC. Rare Book Room sam-dim 10h-18h.</div>
+            </div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">🥐</span>Chelsea Market</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>75 9th Avenue, NY 10011 (15th-16th St)</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>A/C/E/L → 14th St (8th Ave)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>7h-22h</span></div>
+              </div>
+              <div class="spot-tip">Ancienne usine Nabisco : Lobster Place, Los Tacos No. 1, Ample Hills Creamery, Fat Witch Bakery...</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌆 Soir</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌿</span>High Line <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Entrée : Gansevoort St & Washington St</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>7h-22h (23h en été)</span></div>
+              </div>
+              <div class="spot-tip">2,4 km de voie ferrée transformée en parc suspendu. Œuvres d'art, vue Hudson, plantations.</div>
+            </div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🍹</span>230 Fifth Rooftop Bar <span class="badge badge-hot">VUE ESB</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>230 Fifth Ave angle W 27th St, NY 10001</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun-Mer 14h-1h / Jeu-Ven 14h-3h / Sam-Dim 12h-3h</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">Pas d'entrée · Cocktails ~18-25$ · Bières ~10$</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>R/W/N ou 6 → 28th St</span></div>
+              </div>
+              <div class="spot-tip">+3000 m² en plein air. Vue directe sur l'Empire State Building illuminé. Paréos prêtés si frais.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 5 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J5</div>
+        <div class="day-info">
+          <div class="day-title">Upper East Side, Central Park & Roosevelt Island</div>
+          <div class="day-subtitle">Nature, art et l'expérience secrète du téléphérique</div>
+          <div class="day-tags">
+            <span class="tag tag-free">🌳 Central Park gratuit</span>
+            <span class="tag tag-free">🚡 Tramway 2,90$</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌳</span>Central Park <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>59th St → 110th St, 5th Ave → 8th Ave</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>2/3 → 72nd St (West) · 4/5/6 → 86th St (East)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>6h-1h du matin</span></div>
+              </div>
+              <div class="spot-tip">Spots : Bethesda Fountain, The Mall, Bow Bridge, Strawberry Fields, le Reservoir.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌞 Après-midi</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🚡</span>Roosevelt Island Tramway <span class="badge badge-hot">EXPÉRIENCE SECRÈTE</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Tramway Plaza, 2nd Ave & 59th-60th St, NY 10022</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>4/5/6 → 59th St puis marcher vers l'est</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Lun-Jeu 6h-2h / Ven 6h-3h30 / Sam 7h-3h30</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">2,90$ aller simple (= ticket métro !)</span></div>
+                <div class="detail-row"><span class="icon">☎️</span><span>(212) 832-4555</span></div>
+              </div>
+              <div class="spot-tip">Traversée en 4 min au-dessus de l'East River avec vue sur Midtown Manhattan. À faire au coucher du soleil. Bus rouge gratuit sur l'île.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌆 Soir</div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🍜</span>Dîner — East Village / Lower East Side</div>
+              <div class="spot-tip">La zone des restos tendance et accessibles : boba shops, tacos, ramen, bagels...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 6 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J6</div>
+        <div class="day-info">
+          <div class="day-title">Long Island City & Ciné en Plein Air</div>
+          <div class="day-subtitle">Queens alternatif, skyline depuis l'autre rive, film sous les étoiles</div>
+          <div class="day-tags">
+            <span class="tag tag-summer">☀ Samedis juin-sept</span>
+            <span class="tag tag-free">🎬 CinemaLIC gratuit</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌆</span>Long Island City — Gantry Plaza State Park <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">🚇</span><span>Ligne 7 → Vernon Blvd-Jackson Ave (10 min depuis Times Sq !)</span></div>
+              </div>
+              <div class="spot-tip">Vue spectaculaire sur Midtown depuis Queens. Nombreuses galeries d'art et murals.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌞 Après-midi</div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">📸</span>AUTOPHOTO Museum (option alternative photomaton)</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>121 Orchard St, NY 10002 (Lower East Side)</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Mar-Dim 12h-22h (fermé lundi)</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-cheap">12$ par photo couleur</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>F → Delancey St · J/Z → Essex St</span></div>
+              </div>
+              <div class="spot-tip">Musée entièrement dédié aux photobooths : des dizaines de cabines du vintage analogique au numérique.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌆 Soir (samedis été)</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">🎬</span>CinemaLIC — Hunter's Point South Park <span class="badge badge-free">GRATUIT</span> <span class="badge badge-summer">ÉTÉ</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Hunter's Point South Park, Center Blvd & 51st Ave, LIC, NY 11101</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>Samedis juin-sept, film à la tombée de la nuit (~19h)</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">GRATUIT — stand Coffeed's sur place</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>Ligne 7 → Vernon Blvd-Jackson Ave + 10 min à pied</span></div>
+              </div>
+              <div class="spot-tip">Écran gonflable 30 pieds avec skyline de Manhattan qui scintille en fond. Couverture + snacks, arriver 1h avant !</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOUR 7 -->
+    <div class="day-card">
+      <div class="day-header">
+        <div class="day-number">J7</div>
+        <div class="day-info">
+          <div class="day-title">Midtown Shopping & Grande Finale</div>
+          <div class="day-subtitle">Dernière journée shopping, souvenirs, et la nuit magique à 23h57</div>
+          <div class="day-tags">
+            <span class="tag tag-free">✨ Midnight Moment minuit</span>
+            <span class="tag tag-paid">🛍️ Souvenirs NYC</span>
+          </div>
+        </div>
+      </div>
+      <div class="day-body">
+        <div class="timeline">
+          <div class="moment">
+            <div class="moment-period">🌅 Matin — Times Square by day</div>
+            <div class="spot free-spot">
+              <div class="spot-name"><span class="emoji">🌟</span>Times Square en journée <span class="badge badge-free">GRATUIT</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Broadway & 7th Ave, 42nd-47th St</span></div>
+                <div class="detail-row"><span class="icon">🚇</span><span>Toutes les lignes → Times Square-42nd St</span></div>
+              </div>
+              <div class="spot-tip">M&M's World, Hershey's, Disney Store, Forever 21 géant, NBA Store...</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🛍️ Après-midi — Souvenirs</div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">💎</span>Boutiques perles / bijoux DIY</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Garment District : 37th St entre 5th et 7th Ave · ou Chinatown</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">Moins de 10$ les matériaux !</span></div>
+              </div>
+            </div>
+            <div class="spot">
+              <div class="spot-name"><span class="emoji">🎁</span>Récap shopping souvenirs NYC</div>
+              <div class="spot-tip">📚 Strand Bookstore (tote bags, T-shirts) · 💌 Greenwich Letterpress (cartes letterpress) · 🏮 Chinatown (cosmétiques, snacks) · 🌉 DUMBO Brooklyn (créateurs locaux)</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🍽️ Dîner</div>
+            <div class="spot food-spot">
+              <div class="spot-name"><span class="emoji">🍝</span>Hell's Kitchen — Le quartier des restos</div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>9th Ave entre 46th et 53rd Street</span></div>
+              </div>
+              <div class="spot-tip">Très varié et moins touristique que Times Square. Le meilleur rapport prix/qualité du quartier.</div>
+            </div>
+          </div>
+
+          <div class="moment">
+            <div class="moment-period">🌃 Grande Finale — 23h57</div>
+            <div class="spot highlight">
+              <div class="spot-name"><span class="emoji">✨</span>MIDNIGHT MOMENT — Grande Finale <span class="badge badge-free">GRATUIT</span> <span class="badge badge-hot">GRAND FINAL</span></div>
+              <div class="spot-details">
+                <div class="detail-row"><span class="icon">📍</span><span>Broadway à hauteur de la 45th Street — meilleur angle</span></div>
+                <div class="detail-row"><span class="icon">⏰</span><span>23h57 PRÉCISES — tous les soirs sans exception</span></div>
+                <div class="detail-row"><span class="icon">💰</span><span class="price-free">ENTIÈREMENT GRATUIT — aucune réservation</span></div>
+              </div>
+              <div class="spot-tip">3 minutes : 92+ écrans synchronisés, même œuvre d'art numérique partout. La fin de semaine parfaite.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- MAP -->
+<section id="map-section">
+  <div class="section-title"><span class="icon">🗺️</span>Carte Interactive</div>
+  <p style="margin-bottom:16px; font-size:13px; color:#555;">Clique sur un marqueur pour voir les détails. Active <strong>📍 Ma position</strong> pour voir les spots autour de toi.</p>
+
+  <div class="map-wrapper" style="position:relative;">
+
+    <div class="map-controls">
+      <span class="map-controls-label">Filtrer :</span>
+      <button class="filter-btn active" data-filter="all" onclick="filterMarkers('all',this)">Tout afficher</button>
+      <div class="filter-sep"></div>
+      <button class="filter-btn" data-filter="cat-food" onclick="filterMarkers('cat-food',this)">🍔 Food</button>
+      <button class="filter-btn" data-filter="cat-activite" onclick="filterMarkers('cat-activite',this)">🎭 Activités</button>
+      <button class="filter-btn" data-filter="cat-shopping" onclick="filterMarkers('cat-shopping',this)">🛍 Shopping</button>
+      <button class="filter-btn" data-filter="cat-gratuit" onclick="filterMarkers('cat-gratuit',this)">🆓 Gratuit</button>
+      <div class="filter-sep"></div>
+      <button class="filter-btn" data-filter="j1" onclick="filterMarkers('j1',this)">Jour 1</button>
+      <button class="filter-btn" data-filter="j2" onclick="filterMarkers('j2',this)">Jour 2</button>
+      <button class="filter-btn" data-filter="j3" onclick="filterMarkers('j3',this)">Jour 3</button>
+      <button class="filter-btn" data-filter="j4" onclick="filterMarkers('j4',this)">Jour 4</button>
+      <button class="filter-btn" data-filter="j5" onclick="filterMarkers('j5',this)">Jour 5</button>
+      <button class="filter-btn" data-filter="j6" onclick="filterMarkers('j6',this)">Jour 6</button>
+      <button class="filter-btn" data-filter="j7" onclick="filterMarkers('j7',this)">Jour 7</button>
+    </div>
+
+    <div id="nyc-map"></div>
+
+    <div class="nearby-panel" id="nearby-panel">
+      <div class="nearby-title">📍 Spots proches de ta position</div>
+      <div class="nearby-list" id="nearby-list"></div>
+    </div>
+
+    <div class="map-legend">
+      <span style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1px;color:#888;text-transform:uppercase;">Légende :</span>
+      <div class="legend-item"><div class="legend-dot" style="background:#e8342a;"></div>Activité / Vue</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f07d2e;"></div>Food &amp; Restaurant</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#9b4dca;"></div>Shopping</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2d7a4a;"></div>Gratuit / Parc</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a3a6e;"></div>Ciné en plein air</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f5c842; border-color:#888;"></div>Spot viral 🔥</div>
+    </div>
+  </div>
+</section>
+
+<!-- RESTAURANTS -->
+<section id="restaurants">
+  <div class="section-title"><span class="icon">🍔</span>Restaurants & Food</div>
+  <div class="table-grid tables-section">
+    <div class="table-block">
+      <div class="table-block-title">🥟 Street Food & Ultra-Budget</div>
+      <table>
+        <thead><tr><th>Nom</th><th>Adresse</th><th>Spécialité</th><th>Prix</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">King Dumplings</td><td>74 Hester St (Chinatown)</td><td>Dumplings frits</td><td class="price-free">4$/10 pcs (cash)</td></tr>
+          <tr><td class="name-bold">Fried Dumpling</td><td>106 Mosco St (Chinatown)</td><td>Dumplings</td><td class="price-free">5 pcs/1,25$</td></tr>
+          <tr><td class="name-bold">Smashy Burger</td><td>42 Union Sq East</td><td>Smash burger</td><td class="price-free">Dès 4,99$</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-block">
+      <div class="table-block-title">🍜 Restos Locaux</div>
+      <table>
+        <thead><tr><th>Nom</th><th>Adresse</th><th>Spécialité</th><th>Prix</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Shu Jiao Fu Zhou</td><td>295 Grand St (Chinatown)</td><td>Dumplings/nouilles</td><td class="price-cheap">5-8$</td></tr>
+          <tr><td class="name-bold">Raising Cane's</td><td>1501 Broadway (Times Sq)</td><td>Chicken fingers</td><td class="price-cheap">~15-20$</td></tr>
+          <tr><td class="name-bold">Shake Shack MSP</td><td>Madison Sq Park, 23rd St</td><td>Burgers</td><td class="price-cheap">~15$</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-block">
+      <div class="table-block-title">🥐 Food Halls & Bars</div>
+      <table>
+        <thead><tr><th>Nom</th><th>Adresse</th><th>Horaires</th><th>Budget</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Chelsea Market</td><td>75 9th Ave, NY 10011</td><td>7h-22h</td><td class="price-cheap">$$</td></tr>
+          <tr><td class="name-bold">230 Fifth (Bar)</td><td>230 5th Ave (27th St)</td><td>14h→1h/3h</td><td class="price-paid">Cocktails ~20$</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- SHOPPING -->
+<section id="shopping">
+  <div class="section-title"><span class="icon">🛍️</span>Shopping & Boutiques</div>
+  <div class="table-grid tables-section">
+    <div class="table-block">
+      <div class="table-block-title">🛍️ Mode & Enseignes</div>
+      <table>
+        <thead><tr><th>Nom</th><th>Adresse</th><th>Style</th><th>Horaires</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Abercrombie & Fitch</td><td>668 5th Ave (52nd-53rd)</td><td>Mode US</td><td>10h-20h tj</td></tr>
+          <tr><td class="name-bold">SoHo</td><td>Spring / Prince / Broadway</td><td>Toutes enseignes</td><td>Variable</td></tr>
+          <tr><td class="name-bold">Chinatown</td><td>Canal St, NY 10013</td><td>Souvenirs, cosmo</td><td>Ts les jours</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-block">
+      <div class="table-block-title">💌 Boutiques Uniques</div>
+      <table>
+        <thead><tr><th>Nom</th><th>Adresse</th><th>Style</th><th>Horaires</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Greenwich Letterpress</td><td>15 Christopher St (WV)</td><td>Papeterie indie</td><td>Lun-Ven 10h-18h</td></tr>
+          <tr><td class="name-bold">Strand Bookstore</td><td>828 Broadway (12th St)</td><td>Livres + souvenirs</td><td>10h-21h tj</td></tr>
+          <tr><td class="name-bold">Chelsea Market shops</td><td>75 9th Ave, NY 10011</td><td>Mode, déco, food</td><td>7h-22h</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ACTIVITES -->
+<section id="activites">
+  <div class="section-title"><span class="icon">🎭</span>Activités & Expériences</div>
+  <div class="table-grid tables-section">
+    <div class="table-block">
+      <div class="table-block-title">🆓 Activités Gratuites</div>
+      <table>
+        <thead><tr><th>Activité</th><th>Adresse</th><th>Quand</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Brooklyn Heights Promenade</td><td>Columbia Heights, Brooklyn</td><td>24h/24</td></tr>
+          <tr><td class="name-bold">Brooklyn Bridge Park</td><td>334 Furman St, Brooklyn</td><td>Aube→coucher</td></tr>
+          <tr><td class="name-bold">High Line</td><td>Gansevoort & Washington St</td><td>7h-22/23h</td></tr>
+          <tr><td class="name-bold">Central Park</td><td>59th-110th St, Manhattan</td><td>6h-1h</td></tr>
+          <tr><td class="name-bold">Midnight Moment Times Sq</td><td>Broadway 41st-49th St</td><td>Chaque soir 23h57</td></tr>
+          <tr><td class="name-bold">Movies With A View</td><td>Pier 1, Brooklyn Bridge Park</td><td>Jeuds Juil-Août 17h</td></tr>
+          <tr><td class="name-bold">CinemaLIC</td><td>Hunter's Point South, LIC</td><td>Sam Juin-Sept ~19h</td></tr>
+          <tr><td class="name-bold">DUMBO photo spot</td><td>Washington St & Water St</td><td>Ts les jours</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-block">
+      <div class="table-block-title">💸 Activités Payantes</div>
+      <table>
+        <thead><tr><th>Activité</th><th>Adresse</th><th>Prix</th><th>Horaires</th></tr></thead>
+        <tbody>
+          <tr><td class="name-bold">Top of the Rock</td><td>30 Rockefeller Plaza</td><td class="price-paid">~40$/pers</td><td>8h-minuit</td></tr>
+          <tr><td class="name-bold">Roosevelt Island Tramway</td><td>2nd Ave & 60th St</td><td class="price-free">2,90$</td><td>6h-2h Lun-Jeu</td></tr>
+          <tr><td class="name-bold">Old Friend Photobooth</td><td>145 Allen St (LES)</td><td class="price-cheap">8$ le strip</td><td>10h-22h tj</td></tr>
+          <tr><td class="name-bold">AUTOPHOTO Museum</td><td>121 Orchard St (LES)</td><td class="price-cheap">12$ photo</td><td>Mar-Dim 12h-22h</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- TRANSPORT -->
+<section id="transport">
+  <div class="section-title"><span class="icon">🚇</span>Transports</div>
+  <div class="transport-grid transport-section">
+    <div class="transport-card">
+      <div class="transport-card-title">🚇 Métro NYC</div>
+      <div class="transport-card-body">
+        Ticket unitaire : <strong>2,90$</strong><br>
+        Carte semaine illimitée : <strong>34$</strong><br>
+        Carte OMNY (sans contact) ou MetroCard rechargeable<br><br>
+        App : <strong>Google Maps</strong> fonctionne parfaitement
+      </div>
+    </div>
+    <div class="transport-card">
+      <div class="transport-card-title">✈ Depuis JFK</div>
+      <div class="transport-card-body">
+        AirTrain + Subway : <strong>~10-11$</strong><br>
+        Uber : ~50-80$
+      </div>
+    </div>
+    <div class="transport-card">
+      <div class="transport-card-title">✈ Depuis Newark (EWR)</div>
+      <div class="transport-card-body">
+        NJ Transit + Subway : <strong>~15$</strong><br>
+        Uber : ~60-90$
+      </div>
+    </div>
+    <div class="transport-card">
+      <div class="transport-card-title">✈ Depuis LaGuardia (LGA)</div>
+      <div class="transport-card-body">
+        Bus M60 SBS : <strong>~2,90$</strong><br>
+        Uber : ~30-50$
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TIPS -->
+<section id="tips">
+  <div class="section-title"><span class="icon">💡</span>Conseils Pratiques</div>
+  <div class="tips-grid tips-section">
+    <div class="tip-card">
+      <div class="tip-card-icon">🌡️</div>
+      <div class="tip-card-title">Météo été</div>
+      <div class="tip-card-body">25-35°C en juillet-août, très humide. Prévoir tenues légères + crème solaire + petite bouteille d'eau.</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-card-icon">👟</div>
+      <div class="tip-card-title">Chaussures</div>
+      <div class="tip-card-body">Prévoir des chaussures très confortables — on marche facilement <strong>15-20 km/jour</strong> à NYC !</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-card-icon">💵</div>
+      <div class="tip-card-title">Cash</div>
+      <div class="tip-card-body">Avoir toujours quelques billets : King Dumplings et Old Friend Photobooth n'acceptent que le <strong>cash</strong>.</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-card-icon">🎟️</div>
+      <div class="tip-card-title">Réservations</div>
+      <div class="tip-card-body">Réserver <strong>Top of the Rock</strong> en ligne sur rockefellercenter.com pour éviter la file d'attente.</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-card-icon">🌙</div>
+      <div class="tip-card-title">NYC ne dort pas</div>
+      <div class="tip-card-body">La plupart des restaurants sont ouverts jusqu'à minuit ou plus. Raising Cane's : ouvert jusqu'à <strong>3h du matin</strong> !</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-card-icon">📅</div>
+      <div class="tip-card-title">Vérifier les dates</div>
+      <div class="tip-card-body">Confirmer la prog des films en plein air sur <strong>brooklynbridgepark.org</strong> et <strong>cinemalic.com</strong> avant le départ.</div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <strong>NYC Guide — Entre Cousines</strong> · Guide basé sur les saisons 2024-2025 · Vérifier horaires et prix sur les sites officiels avant le départ
+</footer>
+
+<button class="print-btn no-print" onclick="window.print()">🖨️ Imprimer / PDF</button>
+
+<script>
+// ── SPOTS DATA ──
+const spots = [
+  // JOUR 1 — Brooklyn
+  { id:1, name:"Brooklyn Heights Promenade", lat:40.6961, lng:-73.9960, cat:"cat-activite cat-gratuit", day:"j1", emoji:"🌉", adresse:"Columbia Heights, Brooklyn", metro:"2/3 → Clark St", horaires:"24h/24", prix:"Gratuit", prixType:"free", tip:"Vue directe Lower Manhattan + East River. Meilleure lumière tôt le matin.", highlight:false },
+  { id:2, name:"Brooklyn Bridge Park", lat:40.7024, lng:-73.9963, cat:"cat-activite cat-gratuit", day:"j1", emoji:"🌿", adresse:"334 Furman St, Brooklyn", metro:"2/3 → High St", horaires:"Aube → coucher du soleil", prix:"Gratuit", prixType:"free", tip:"Depuis le Pier 1 : vue spectaculaire sur Lower Manhattan.", highlight:false },
+  { id:3, name:"DUMBO Photo Spot", lat:40.7033, lng:-73.9887, cat:"cat-activite cat-gratuit", day:"j1", emoji:"📸", adresse:"Washington St & Water St, Brooklyn", metro:"A/C → High St", horaires:"Tous les jours", prix:"Gratuit", prixType:"free", tip:"LE shot mythique : pont de Manhattan encadré dans la rue. Incontournable !", highlight:true },
+  { id:4, name:"Movies With A View (Pier 1)", lat:40.7003, lng:-73.9975, cat:"cat-activite cat-gratuit", day:"j1", emoji:"🎬", adresse:"Pier 1, Brooklyn Bridge Park", metro:"2/3 → Clark St", horaires:"Jeuds Juil-Août, pelouse 17h, film ~20h30", prix:"Gratuit", prixType:"free", tip:"Ciné plein air avec skyline Manhattan en fond. Arriver 17h30. Couverture + pique-nique !", highlight:true },
+
+  // JOUR 2 — Chinatown / LES
+  { id:5, name:"Chinatown", lat:40.7157, lng:-73.9970, cat:"cat-activite cat-gratuit", day:"j2", emoji:"🏮", adresse:"Canal Street, NY 10013", metro:"J/Z/N/Q/R/W/6 → Canal St", horaires:"Tous les jours", prix:"Gratuit (balade)", prixType:"free", tip:"Se perdre dans Mott St, Pell St, Bayard St — souvenirs, cosmétiques, snacks pas chers.", highlight:false },
+  { id:6, name:"King Dumplings", lat:40.7143, lng:-73.9990, cat:"cat-food", day:"j2", emoji:"🥟", adresse:"74 Hester St, NY 10002", metro:"6 → Spring St", horaires:"Tous les jours", prix:"4$ / 10 dumplings (cash !)", prixType:"free", tip:"Le moins cher de tout NYC. Cash uniquement.", highlight:true },
+  { id:7, name:"Fried Dumpling", lat:40.7150, lng:-73.9989, cat:"cat-food", day:"j2", emoji:"🥟", adresse:"106 Mosco St, NY 10013", metro:"6 → Spring St", horaires:"Tous les jours", prix:"5 pièces = 1,25$", prixType:"free", tip:"Ultra-budget.", highlight:false },
+  { id:8, name:"Shu Jiao Fu Zhou", lat:40.7165, lng:-73.9971, cat:"cat-food", day:"j2", emoji:"🍜", adresse:"295 Grand St, NY 10002", metro:"B/D → Grand St", horaires:"Tous les jours", prix:"~5-8$", prixType:"cheap", tip:"L'adresse locale par excellence. Dumplings, nouilles, soupes.", highlight:false },
+  { id:9, name:"Little Italy", lat:40.7191, lng:-73.9973, cat:"cat-activite cat-gratuit", day:"j2", emoji:"🍕", adresse:"Mulberry St (Canal → Broome)", metro:"N/R/W → Canal St", horaires:"Tous les jours", prix:"Balade gratuite", prixType:"free", tip:"Café et cannolis authentiques.", highlight:false },
+  { id:10, name:"SoHo Shopping", lat:40.7233, lng:-74.0020, cat:"cat-shopping", day:"j2", emoji:"🛍️", adresse:"Spring St / Prince St / Broadway", metro:"N/R/W → Prince St", horaires:"Tous les jours", prix:"Variable", prixType:"cheap", tip:"Concept stores, grandes enseignes, boutiques vintage. Le quartier mode par excellence.", highlight:false },
+  { id:11, name:"Greenwich Letterpress", lat:40.7335, lng:-74.0027, cat:"cat-shopping", day:"j2", emoji:"💌", adresse:"15 Christopher St, NY 10014 (West Village)", metro:"A/C/E → W 4th St", horaires:"Lun-Ven 10h-18h", prix:"$$", prixType:"cheap", tip:"Papeterie letterpress tenue par deux sœurs. Souvenirs uniques !", highlight:true },
+  { id:12, name:"Old Friend Photobooth", lat:40.7195, lng:-73.9899, cat:"cat-activite cat-shopping", day:"j2", emoji:"📸", adresse:"145 Allen Street, NY 10002 (LES)", metro:"F → Delancey St", horaires:"10h-22h tous les jours", prix:"8$ le strip (4 poses)", prixType:"cheap", tip:"Photos N&B argentique, développement instantané. Vu dans les réels viraux !", highlight:true },
+
+  // JOUR 3 — Midtown
+  { id:13, name:"Top of the Rock", lat:40.7587, lng:-73.9787, cat:"cat-activite", day:"j3", emoji:"🏙️", adresse:"30 Rockefeller Plaza, NY 10112", metro:"B/D/F/M → 47-50 Sts-Rock Ctr", horaires:"8h-minuit (dernier ascenseur 23h)", prix:"~40$/personne", prixType:"paid", tip:"Vue 360° au 70e étage : ESB, Central Park, Hudson. Réserver en ligne sur rockefellercenter.com !", highlight:true },
+  { id:14, name:"Abercrombie & Fitch Flagship", lat:40.7586, lng:-73.9774, cat:"cat-shopping", day:"j3", emoji:"👕", adresse:"668 5th Ave (52nd-53rd St)", metro:"E/M → 5 Av/53 St", horaires:"Lun-Dim 10h-20h", prix:"$$$", prixType:"paid", tip:"Le flagship iconique de la 5th Avenue. Spot photo avec la façade en pierre.", highlight:true },
+  { id:15, name:"Bryant Park", lat:40.7536, lng:-73.9832, cat:"cat-activite cat-gratuit", day:"j3", emoji:"🌳", adresse:"W 40th St & 6th Ave", metro:"B/D/F/M → 42nd St-Bryant Park", horaires:"Tous les jours", prix:"Gratuit", prixType:"free", tip:"Chaises longues gratuites en été. Pause parfaite entre deux shopping.", highlight:false },
+  { id:16, name:"Raising Cane's Times Square", lat:40.7574, lng:-73.9856, cat:"cat-food", day:"j3", emoji:"🍗", adresse:"1501 Broadway, NY 10036", metro:"Toutes lignes → Times Square-42nd St", horaires:"9h → 3h du matin !", prix:"~15-20$ combo", prixType:"cheap", tip:"Chicken fingers culte. Vue sur Times Square depuis certaines tables. Ouvert très tard.", highlight:true },
+  { id:17, name:"Times Square — Midnight Moment", lat:40.7580, lng:-73.9855, cat:"cat-activite cat-gratuit", day:"j3", emoji:"✨", adresse:"Broadway 41st-49th St (poster-toi 45th)", metro:"Toutes lignes → Times Square-42nd St", horaires:"TOUS LES SOIRS à 23h57, 3 minutes", prix:"100% Gratuit", prixType:"free", tip:"92+ écrans synchronisés → même œuvre d'art numérique 3 min. Le secret le mieux gardé de NYC !", highlight:true },
+
+  // JOUR 4 — Union Square / Chelsea
+  { id:18, name:"Union Square Greenmarket", lat:40.7360, lng:-73.9903, cat:"cat-activite cat-gratuit", day:"j4", emoji:"🌸", adresse:"Union Square North & West, 17th St", metro:"4/5/6/L/N/Q/R/W → 14 St-Union Sq", horaires:"Lun/Mer/Ven/Sam 8h-18h", prix:"Entrée gratuite", prixType:"free", tip:"+140 producteurs locaux. Fleurs magnifiques en été, fruits, miel, fromages. Vu dans les réels !", highlight:true },
+  { id:19, name:"Smashy Burger", lat:40.7354, lng:-73.9896, cat:"cat-food", day:"j4", emoji:"🍔", adresse:"42 Union Square East, NY 10003", metro:"14 St-Union Sq", horaires:"Tous les jours", prix:"Dès 4,99$ !", prixType:"free", tip:"Smash burger ultra-accessible directement à Union Square. Rapport Q/P imbattable.", highlight:true },
+  { id:20, name:"Strand Bookstore", lat:40.7329, lng:-73.9910, cat:"cat-shopping", day:"j4", emoji:"📚", adresse:"828 Broadway at 12th St, NY 10003", metro:"4/5/6/L/N/Q/R/W → 14 St-Union Sq", horaires:"10h-21h tous les jours", prix:"Entrée libre, livres dès 1$", prixType:"free", tip:"'18 miles of books'. T-shirts, tote bags, posters NYC. Incontournable.", highlight:true },
+  { id:21, name:"Chelsea Market", lat:40.7424, lng:-74.0059, cat:"cat-food cat-shopping", day:"j4", emoji:"🥐", adresse:"75 9th Avenue, NY 10011", metro:"A/C/E/L → 14th St (8th Ave)", horaires:"7h-22h", prix:"$$", prixType:"cheap", tip:"Ancienne usine Nabisco : Lobster Place, Los Tacos No. 1, Ample Hills Creamery, Fat Witch Bakery.", highlight:false },
+  { id:22, name:"High Line", lat:40.7480, lng:-74.0048, cat:"cat-activite cat-gratuit", day:"j4", emoji:"🌿", adresse:"Entrée: Gansevoort St & Washington St", metro:"A/C/E/L → 14th St (8th Ave)", horaires:"7h-22h (23h en été)", prix:"Gratuit", prixType:"free", tip:"2,4 km de voie ferrée suspendue transformée en parc. Œuvres d'art, vue Hudson.", highlight:false },
+  { id:23, name:"230 Fifth Rooftop Bar", lat:40.7449, lng:-73.9882, cat:"cat-activite", day:"j4", emoji:"🍹", adresse:"230 Fifth Ave angle W 27th St", metro:"R/W/N ou 6 → 28th St", horaires:"Lun-Mer 14h-1h / Jeu-Ven 14h-3h / Sam-Dim 12h-3h", prix:"Entrée libre · Cocktails ~20$", prixType:"cheap", tip:"+3000m² en plein air. Vue directe sur l'Empire State Building illuminé. Paréos prêtés si frais.", highlight:true },
+
+  // JOUR 5 — UES / Central Park / Roosevelt
+  { id:24, name:"Central Park", lat:40.7851, lng:-73.9683, cat:"cat-activite cat-gratuit", day:"j5", emoji:"🌳", adresse:"59th St → 110th St, 5th Ave → 8th Ave", metro:"2/3 → 72nd St · 4/5/6 → 86th St", horaires:"6h-1h du matin", prix:"Gratuit", prixType:"free", tip:"Spots : Bethesda Fountain, The Mall, Bow Bridge, Strawberry Fields, le Reservoir.", highlight:false },
+  { id:25, name:"Bethesda Fountain (Central Park)", lat:40.7739, lng:-73.9710, cat:"cat-activite cat-gratuit", day:"j5", emoji:"⛲", adresse:"Central Park (mid-park, 72nd St)", metro:"2/3 → 72nd St", horaires:"6h-1h du matin", prix:"Gratuit", prixType:"free", tip:"Spot photo iconique. Entourée d'ormes centenaires.", highlight:false },
+  { id:26, name:"Roosevelt Island Tramway", lat:40.7575, lng:-73.9538, cat:"cat-activite", day:"j5", emoji:"🚡", adresse:"2nd Ave & 59th-60th St, NY 10022", metro:"4/5/6 → 59th St puis marcher est", horaires:"Lun-Jeu 6h-2h / Ven-Sam 6h-3h30", prix:"2,90$ (= ticket métro !)", prixType:"free", tip:"Traversée 4 min au-dessus de l'East River. Vue Midtown Manhattan. Faire au coucher du soleil !", highlight:true },
+
+  // JOUR 6 — LIC / Queens
+  { id:27, name:"Gantry Plaza State Park (LIC)", lat:40.7456, lng:-73.9571, cat:"cat-activite cat-gratuit", day:"j6", emoji:"🌆", adresse:"Center Blvd, Long Island City, Queens", metro:"7 → Vernon Blvd-Jackson Ave", horaires:"Tous les jours", prix:"Gratuit", prixType:"free", tip:"Vue spectaculaire sur Midtown Manhattan depuis Queens. Galeries d'art et murals autour.", highlight:false },
+  { id:28, name:"AUTOPHOTO Museum", lat:40.7196, lng:-73.9896, cat:"cat-activite", day:"j6", emoji:"📸", adresse:"121 Orchard St, NY 10002 (LES)", metro:"F → Delancey St · J/Z → Essex St", horaires:"Mar-Dim 12h-22h (fermé lundi)", prix:"12$ par photo", prixType:"cheap", tip:"Musée entièrement dédié aux photobooths. Des dizaines de cabines vintage et modernes.", highlight:false },
+  { id:29, name:"CinemaLIC — Hunter's Point South", lat:40.7437, lng:-73.9573, cat:"cat-activite cat-gratuit", day:"j6", emoji:"🎬", adresse:"Hunter's Point South Park, LIC, NY", metro:"7 → Vernon Blvd-Jackson Ave + 10 min", horaires:"Samedis juin-sept, film à la tombée (~19h)", prix:"Gratuit", prixType:"free", tip:"Écran 30 pieds avec skyline Manhattan en fond. Couverture + snacks. Arriver 1h avant !", highlight:true },
+
+  // JOUR 7 — Midtown / Souvenirs
+  { id:30, name:"Times Square (shopping by day)", lat:40.7577, lng:-73.9857, cat:"cat-shopping cat-activite", day:"j7", emoji:"🌟", adresse:"Broadway & 7th Ave, 42nd-47th St", metro:"Toutes lignes → Times Square-42nd St", horaires:"Tous les jours", prix:"Gratuit (balade)", prixType:"free", tip:"M&M's World, Hershey's, Disney Store, Forever 21, NBA Store...", highlight:false },
+  { id:31, name:"Garment District — Perles & Bijoux DIY", lat:40.7520, lng:-73.9935, cat:"cat-shopping", day:"j7", emoji:"💎", adresse:"37th St entre 5th et 7th Ave", metro:"A/C/E → 34th St", horaires:"Variable (plutôt en semaine)", prix:"< 10$ les matériaux !", prixType:"free", tip:"Boutiques de perles et matériaux pour faire ses propres bijoux. Budget moins de 10$.", highlight:false },
+  { id:32, name:"Hell's Kitchen", lat:40.7625, lng:-73.9925, cat:"cat-food", day:"j7", emoji:"🍝", adresse:"9th Ave entre 46th et 53rd St", metro:"A/C/E → 50th St", horaires:"Soirs, restaurants ouverts tard", prix:"$$", prixType:"cheap", tip:"Le quartier restos le plus varié et moins touristique de Midtown. Idéal pour le dîner final.", highlight:false },
+  { id:33, name:"Shake Shack — Madison Square Park", lat:40.7419, lng:-73.9883, cat:"cat-food", day:"j4", emoji:"🍔", adresse:"Madison Sq Park, E 23rd St & Madison Ave", metro:"R/W/N → 23rd St", horaires:"Tous les jours", prix:"~15$", prixType:"cheap", tip:"Le Shake Shack original ! Toujours une file mais ça fait partie de l'expérience.", highlight:false },
+];
+
+// ── COLORS ──
+const catColors = {
+  "cat-food": "#f07d2e",
+  "cat-activite": "#e8342a",
+  "cat-shopping": "#9b4dca",
+  "cat-gratuit": "#2d7a4a",
+};
+function spotColor(spot) {
+  if (spot.highlight) return "#f5c842";
+  if (spot.cat.includes("cat-food")) return "#f07d2e";
+  if (spot.cat.includes("cat-shopping")) return "#9b4dca";
+  if (spot.cat.includes("cat-gratuit")) return "#2d7a4a";
+  if (spot.cat.includes("cat-activite")) return "#e8342a";
+  return "#888";
+}
+
+// ── ICON FACTORY ──
+function makeIcon(spot) {
+  const color = spotColor(spot);
+  const size = spot.highlight ? 36 : 30;
+  const border = spot.highlight ? "3px solid #0a0a0a" : "2px solid rgba(0,0,0,0.25)";
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:${size}px; height:${size}px;
+      background:${color};
+      border:${border};
+      border-radius:50% 50% 50% 0;
+      transform:rotate(-45deg);
+      display:flex; align-items:center; justify-content:center;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+    "><span style="transform:rotate(45deg);font-size:${spot.highlight?16:13}px;">${spot.emoji}</span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size/2, size],
+    popupAnchor: [0, -size]
+  });
+}
+
+// ── POPUP ──
+function makePopup(spot) {
+  const priceClass = spot.prixType === 'free' ? 'free' : spot.prixType === 'cheap' ? 'cheap' : 'paid';
+  const dayLabel = { j1:"Jour 1", j2:"Jour 2", j3:"Jour 3", j4:"Jour 4", j5:"Jour 5", j6:"Jour 6", j7:"Jour 7" }[spot.day];
+  return `<div class="popup-header">
+    <div class="popup-cat">${spot.cat.replace(/cat-/g,'').replace(/ /g,' · ')}</div>
+    <div class="popup-name">${spot.emoji} ${spot.name}</div>
+  </div>
+  <div class="popup-body">
+    <div class="popup-row"><span class="pi">📍</span><span>${spot.adresse}</span></div>
+    <div class="popup-row"><span class="pi">🚇</span><span>${spot.metro}</span></div>
+    <div class="popup-row"><span class="pi">⏰</span><span>${spot.horaires}</span></div>
+    <div class="popup-row"><span class="pi">💰</span><span class="popup-price ${priceClass}">${spot.prix}</span></div>
+    ${spot.tip ? `<div class="popup-tip">${spot.tip}</div>` : ''}
+    <span class="popup-day">${dayLabel}</span>
+    ${spot.highlight ? '<span class="popup-day" style="background:#e8342a;margin-left:4px;">🔥 Viral</span>' : ''}
+  </div>`;
+}
+
+// ── INIT MAP ──
+const map = L.map('nyc-map', { center: [40.7484, -73.9967], zoom: 13 });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO', maxZoom: 19
+}).addTo(map);
+
+// Create markers
+const markers = [];
+spots.forEach(spot => {
+  const m = L.marker([spot.lat, spot.lng], { icon: makeIcon(spot) })
+    .addTo(map)
+    .bindPopup(makePopup(spot), { maxWidth: 300 });
+  m._spotData = spot;
+  markers.push(m);
+});
+
+// ── FILTER ──
+let activeFilter = 'all';
+function filterMarkers(filter, btn) {
+  activeFilter = filter;
+  // Update buttons
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.className = 'filter-btn';
+    if (b === btn) {
+      if (filter === 'all') b.classList.add('active');
+      else if (filter.startsWith('cat-')) b.classList.add('active-' + filter);
+      else b.classList.add('active');
+    }
+  });
+  // Show/hide markers
+  markers.forEach(m => {
+    const s = m._spotData;
+    const show = filter === 'all'
+      || s.cat.includes(filter)
+      || s.day === filter;
+    if (show) {
+      if (!map.hasLayer(m)) map.addLayer(m);
+    } else {
+      if (map.hasLayer(m)) map.removeLayer(m);
+    }
+  });
+}
+
+// ── GEOLOCATION ──
+let userMarker = null;
+function locateMe() {
+  if (!navigator.geolocation) { alert("Géolocalisation non supportée sur ce navigateur."); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker([lat, lng], {
+      radius: 10, color: '#1a3a6e', fillColor: '#1a3a6e', fillOpacity: 0.9, weight: 3
+    }).addTo(map).bindPopup('<strong>📍 Ta position</strong>').openPopup();
+    map.setView([lat, lng], 14);
+    showNearby(lat, lng);
+  }, () => alert("Impossible d'obtenir ta position. Vérifie les autorisations."));
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000, dLat = (lat2-lat1)*Math.PI/180, dLng = (lng2-lng1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function showNearby(lat, lng) {
+  const panel = document.getElementById('nearby-panel');
+  const list = document.getElementById('nearby-list');
+  const nearby = spots
+    .map(s => ({ ...s, dist: haversine(lat, lng, s.lat, s.lng) }))
+    .filter(s => s.dist < 1200)
+    .sort((a,b) => a.dist - b.dist)
+    .slice(0, 10);
+  if (!nearby.length) { panel.classList.remove('visible'); return; }
+  list.innerHTML = nearby.map(s =>
+    `<div class="nearby-chip" onclick="focusSpot(${s.id})">
+      ${s.emoji} ${s.name} <span class="nearby-dist">${Math.round(s.dist)}m</span>
+    </div>`
+  ).join('');
+  panel.classList.add('visible');
+}
+
+function focusSpot(id) {
+  const m = markers.find(m => m._spotData.id === id);
+  if (!m) return;
+  if (!map.hasLayer(m)) map.addLayer(m);
+  map.setView(m.getLatLng(), 16);
+  m.openPopup();
+}
+
+// Add locate button after map init
+const locateBtn = document.createElement('button');
+locateBtn.className = 'map-locate-btn no-print';
+locateBtn.innerHTML = '📍';
+locateBtn.title = 'Ma position';
+locateBtn.onclick = locateMe;
+document.querySelector('.map-wrapper').appendChild(locateBtn);
+</script>
+
+<!-- ── SERVICE WORKER REGISTRATION ── -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(reg => console.log('[PWA] Service Worker enregistré ✓', reg.scope))
+      .catch(err => console.warn('[PWA] SW échec:', err));
+  });
+}
+</script>
+
+<!-- ── BANNIÈRE INSTALLATION iOS ── -->
+<style>
+  #install-banner {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0a0a0a;
+    color: #f5f0e8;
+    border: 2px solid #f5c842;
+    border-radius: 4px;
+    padding: 14px 20px 14px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    box-shadow: 4px 4px 0 #f5c842;
+    z-index: 9999;
+    max-width: 320px;
+    width: calc(100vw - 48px);
+    line-height: 1.5;
+  }
+  #install-banner strong { color: #f5c842; display: block; margin-bottom: 4px; font-size: 14px; }
+  #install-banner .close-btn {
+    position: absolute; top: 8px; right: 10px;
+    background: none; border: none; color: #888; font-size: 18px; cursor: pointer; line-height: 1;
+  }
+  #install-banner .share-icon {
+    display: inline-block;
+    background: #1d6bf3;
+    color: white;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 11px;
+    margin: 0 2px;
+    font-weight: 600;
+  }
+</style>
+
+<div id="install-banner">
+  <button class="close-btn" onclick="document.getElementById('install-banner').style.display='none'">×</button>
+  <strong>📲 Installer l'appli NYC Guide</strong>
+  Appuie sur <span class="share-icon">⬆ Partager</span> puis <strong>"Sur l'écran d'accueil"</strong> pour l'installer et l'utiliser hors ligne !
+</div>
+
+<script>
+// Afficher la bannière iOS uniquement sur Safari mobile et si pas encore installé
+(function() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|opios/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  const dismissed = sessionStorage.getItem('install-dismissed');
+
+  if (isIOS && isSafari && !isStandalone && !dismissed) {
+    setTimeout(() => {
+      const banner = document.getElementById('install-banner');
+      banner.style.display = 'block';
+    }, 3000);
+
+    document.querySelector('#install-banner .close-btn').addEventListener('click', () => {
+      sessionStorage.setItem('install-dismissed', '1');
+    });
+  }
+})();
+</script>
+</body>
+</html>
